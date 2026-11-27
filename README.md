@@ -1,21 +1,18 @@
-# Automating AWS Infrastructure with Terraform
+# AWS Infrastructure with Terraform
 
-This project automates AWS infrastructure provisioning with Terraform and
-deploys an Nginx Docker container on an Amazon Linux EC2 instance.
+This project provisions the AWS networking and EC2 infrastructure for an
+application that is configured separately by an Ansible project. Terraform
+does not install Docker, Docker Compose, or deploy application containers on
+the instance; run your Ansible project after the EC2 instance is available.
 
 ## What This Project Creates
 
-The project creates and configures:
-
 - A custom VPC
 - A subnet in the configured availability zone
-- An Internet Gateway
-- The VPC's default route table, configured with a route to the Internet
-- A default security group with SSH and application access rules
+- An Internet Gateway and a default route to the Internet
+- A default security group with SSH and application-port access
 - An EC2 key pair
 - An Amazon Linux EC2 instance with a public IP address
-- Docker installed and started through EC2 user data
-- An Nginx Docker container exposed on port `8080`
 
 ## Project Structure
 
@@ -34,36 +31,21 @@ The project creates and configures:
     └── webserver
         ├── main.tf
         ├── variables.tf
-        ├── output.tf
-        └── entry-script.sh
+        └── output.tf
 ```
 
 ## Terraform Modules
 
 ### Subnet module
 
-The subnet module creates:
-
-- A subnet
-- An Internet Gateway
-- A default route table route to the Internet
+Creates a subnet, an Internet Gateway, and a route from the VPC's default
+route table to the Internet.
 
 ### Webserver module
 
-The webserver module creates:
-
-- A security group
-- An EC2 key pair
-- An Amazon Linux EC2 instance
-- Docker and Nginx using EC2 user data
-
-## Network Access
-
-The security group allows:
-
-- SSH on port `22` from the IP configured in `my_ip_address`
-- Nginx traffic on port `8080`
-- All outbound traffic
+Creates a security group, an EC2 key pair, and an Amazon Linux EC2 instance.
+The instance is provisioned without EC2 user data; software installation and
+container deployment are handled by Ansible.
 
 ## Prerequisites
 
@@ -73,6 +55,7 @@ Install and configure:
 - AWS CLI credentials
 - An AWS account with permissions to create the required resources
 - An SSH key pair
+- Your separate Ansible project and its prerequisites
 
 Configure AWS credentials with:
 
@@ -104,15 +87,11 @@ Create or use the referenced SSH public and private key files. For example:
 ~/.ssh/id_ed25519
 ```
 
-Set `public_key_location` to the location of the public key. The private key
-is used locally when connecting to the EC2 instance and is not read by
-Terraform.
+Set `public_key_location` to the public key's location. Use your public IP
+address for `my_ip_address` so SSH access is restricted to your network. Do
+not commit `terraform.tfvars`, private keys, or Terraform state files.
 
-Use your public IP address for `my_ip_address` so SSH access is restricted to
-your network. Do not commit `terraform.tfvars`, private keys, or Terraform
-state files.
-
-## Deploy
+## Provision the Infrastructure
 
 Initialize Terraform:
 
@@ -132,40 +111,30 @@ Create the infrastructure:
 terraform apply
 ```
 
-Terraform outputs the public IP address of the EC2 instance.
+Get the instance's public IP address:
 
-## Connect to the EC2 Instance
+```bash
+terraform output -raw ec2-instance_public_ip
+```
+
+## Configure the Instance with Ansible
+
+Once the EC2 instance is available, use its public IP and the matching private
+SSH key in your Ansible inventory or connection settings. The SSH login user
+for the Amazon Linux instance is `ec2-user`. For example:
 
 ```bash
 ssh -i /path/to/private-key ec2-user@<INSTANCE_PUBLIC_IP>
 ```
 
-After connecting, then verify
-Docker:
+Run your Ansible playbook according to the Ansible project's instructions.
+That project is responsible for installing Docker and Docker Compose,
+performing any other host setup, and deploying and running the application
+container.
 
-```bash
-docker ps
-```
-
-Open the Nginx server at:
-
-```text
-http://<INSTANCE_PUBLIC_IP>:8080
-```
-
-## Docker Bootstrap
-
-The webserver module uses `modules/webserver/entry-script.sh` as EC2 user data.
-The script:
-
-1. Updates Amazon Linux packages
-2. Installs Docker
-3. Starts Docker
-4. Adds `ec2-user` to the Docker group
-5. Runs an Nginx container mapped to port `8080`
-
-The Docker group change applies to new login sessions. Reconnect to the
-instance before running Docker commands without `sudo`.
+The security group currently allows inbound TCP traffic on port `8080` from
+the Internet. Confirm that this matches the port your containerized
+application uses, and restrict or change the rule if needed.
 
 ## Destroy the Infrastructure
 
@@ -180,12 +149,13 @@ terraform destroy
 - Restrict `my_ip_address` to your own public IP.
 - Do not allow SSH from `0.0.0.0/0`.
 - Do not commit private keys, `terraform.tfvars`, or Terraform state files.
-- Port `8080` is currently open to the entire Internet.
-- Review the security group rules before using this project in production.
+- Port `8080` is currently open to the entire Internet; change this if it is
+  not the port your application needs or if it should not be publicly
+  reachable.
 
 ## Notes
 
-- Changing the EC2 user-data script replaces the instance because
-  `user_data_replace_on_change` is enabled.
+- Terraform does not configure the instance or deploy application containers;
+  those tasks belong to the separate Ansible project.
 - The `private_key_location` variable is declared but is not currently used by
   the Terraform resources.
