@@ -12,7 +12,8 @@ the instance; run your Ansible project after the EC2 instance is available.
 - An Internet Gateway and a default route to the Internet
 - A default security group with SSH and application-port access
 - An EC2 key pair
-- An Amazon Linux EC2 instance with a public IP address
+- Four Amazon Linux EC2 instances with public IP addresses
+- VPC DNS hostnames, for hostname-based discovery by Ansible
 
 ## Project Structure
 
@@ -43,9 +44,28 @@ route table to the Internet.
 
 ### Webserver module
 
-Creates a security group, an EC2 key pair, and an Amazon Linux EC2 instance.
-The instance is provisioned without EC2 user data; software installation and
-container deployment are handled by Ansible.
+Creates a security group, an EC2 key pair, and four Amazon Linux EC2
+instances. The instances are provisioned without EC2 user data; software
+installation and container deployment are handled by Ansible.
+
+## EC2 Tags and Ansible Dynamic Inventory
+
+The VPC enables DNS hostnames with `enable_dns_hostnames = true`. This allows
+AWS to assign DNS hostnames to instances in the VPC for discovery and
+connection by your Ansible setup.
+
+The instances are tagged using their `Name` tag:
+
+| Instances | `Name` tag value |
+| --- | --- |
+| Original instance and `myapp-server-one` | `<env_prefix>-server` |
+| `myapp-server-two` and `myapp-server-three` | `prod-server` |
+
+Configure Ansible's AWS dynamic inventory to discover the instances and
+create groups from their tags. For example, the two production instances can
+be grouped using the `Name=prod-server` tag. Terraform creates the tags and
+instances; the inventory plugin and group configuration belong to the
+separate Ansible project.
 
 ## Prerequisites
 
@@ -117,11 +137,15 @@ Get the instance's public IP address:
 terraform output -raw ec2-instance_public_ip
 ```
 
+This output refers to the original `myapp-server` instance only. Use Ansible
+dynamic inventory to discover and target all four instances.
+
 ## Configure the Instance with Ansible
 
-Once the EC2 instance is available, use its public IP and the matching private
-SSH key in your Ansible inventory or connection settings. The SSH login user
-for the Amazon Linux instance is `ec2-user`. For example:
+Once the EC2 instances are available, configure Ansible dynamic inventory to
+discover them by their AWS tags and DNS hostnames. Use the matching private
+SSH key and the Amazon Linux login user `ec2-user`. To connect manually to an
+instance, use its public IP:
 
 ```bash
 ssh -i /path/to/private-key ec2-user@<INSTANCE_PUBLIC_IP>

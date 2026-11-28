@@ -62,3 +62,45 @@ resource "aws_instance" "myapp-server"{
         Name: "${var.env_prefix}-server"
     }
 }
+resource "aws_instance" "myapp-server-one"{
+    ami = data.aws_ami.latest-amazon-linux-image.id
+    instance_type = var.instance_type
+
+    subnet_id = var.subnet_id
+    vpc_security_group_ids = [aws_default_security_group.default-sg.id]
+
+    associate_public_ip_address = true
+    key_name = aws_key_pair.ssh-key.key_name
+
+    tags = {
+        Name: "${var.env_prefix}-server"
+    }
+}
+resource "aws_instance" "myapp-server-two"{
+    ami = data.aws_ami.latest-amazon-linux-image.id
+    instance_type = var.instance_type
+
+    subnet_id = var.subnet_id
+    vpc_security_group_ids = [aws_default_security_group.default-sg.id]
+
+    associate_public_ip_address = true
+    key_name = aws_key_pair.ssh-key.key_name
+
+    tags = {
+        Name: "prod-server"
+    }
+}
+resource "aws_instance" "myapp-server-three"{
+    ami = data.aws_ami.latest-amazon-linux-image.id
+    instance_type = var.instance_type
+
+    subnet_id = var.subnet_id
+    vpc_security_group_ids = [aws_default_security_group.default-sg.id]
+
+    associate_public_ip_address = true
+    key_name = aws_key_pair.ssh-key.key_name
+
+    tags = {
+        Name: "prod-server"
+    }
+}
